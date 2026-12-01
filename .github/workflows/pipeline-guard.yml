@@ -1,0 +1,62 @@
+name: Pipeline guard
+
+# SEC-08: detects changes that weaken the security checks of the pipeline.
+# It runs on EVERY pull request (no path filter), so it can be a required check on main.
+# Limit: a pull request can also edit this file. In a team, a second reviewer
+# (code owners) is the additional control.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  guard:
+    name: pipeline-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Security settings of the workflows are still in place
+        run: |
+          fail=0
+          ok()  { echo "OK   - $1"; }
+          bad() { echo "::error::FAIL - $1"; fail=1; }
+          W=.github/workflows
+
+          # --- application pipeline
+          grep -Eq '^[[:space:]]+IMG_GATE: "true"' "$W/app-ci.yml" \
+            && ok "IMG_GATE is true" || bad "IMG_GATE is not true in app-ci.yml"
+
+          grep -Fq 'exit-code: "1"' "$W/app-ci.yml" \
+            && ok "dependency gate fails the pipeline (exit-code 1)" || bad "dependency gate no longer fails the pipeline"
+
+          [ "$(grep -c 'severity: CRITICAL,HIGH' "$W/app-ci.yml")" -ge 2 ] \
+            && ok "CRITICAL and HIGH are blocking in both gates" || bad "gate severity was lowered or a gate was removed"
+
+          grep -Eq 'needs:.*security-gate' "$W/app-ci.yml" \
+            && ok "build waits for security-gate" || bad "build no longer waits for security-gate"
+
+          grep -Fq "if: github.event_name == 'push' && github.ref == 'refs/heads/main'" "$W/app-ci.yml" \
+            && ok "publish runs only on pushes to main" || bad "the publish condition was changed"
+
+          # --- infrastructure pipeline
+          grep -Eq '^[[:space:]]+IAC_GATE: "true"' "$W/iac-ci.yml" \
+            && ok "IAC_GATE is true" || bad "IAC_GATE is not true in iac-ci.yml"
+
+          # --- settings that must never appear in any workflow
+          if grep -rEn --exclude=pipeline-guard.yml 'continue-on-error:[[:space:]]*true|secrets:[[:space:]]*inherit|pull_request_target' "$W"; then
+            bad "a forbidden setting was found (see the lines above)"
+          else
+            ok "no continue-on-error, no secrets inherit, no pull_request_target"
+          fi
+
+          exit $fail
