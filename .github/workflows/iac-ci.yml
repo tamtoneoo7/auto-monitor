@@ -1,18 +1,12 @@
 name: CI - Infrastructure
 
 # Infrastructure pipeline: validates and scans the Terraform code.
-# It runs ONLY when something under infra/ (or this file) changes.
+# It runs on every pull request, so that its result (iac-ci-result) can be a required check.
 # It needs no secrets, no registry access and no cloud credentials: read-only.
 on:
   push:
     branches: [main]
-    paths:
-      - "infra/**"
-      - ".github/workflows/iac-ci.yml"
   pull_request:
-    paths:
-      - "infra/**"
-      - ".github/workflows/iac-ci.yml"
   workflow_dispatch:
 
 permissions:
@@ -147,3 +141,26 @@ jobs:
         run: |
           echo "::error::tfsec reported HIGH or CRITICAL findings"
           exit 1
+
+  # ---------------------------------------------------------------- Result (required check)
+  iac-result:
+    name: iac-ci-result
+    if: always()
+    needs: [iac-validate, iac-checkov, iac-trivy-gate, iac-tfsec]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The infrastructure pipeline passed
+        env:
+          VALIDATE: ${{ needs.iac-validate.result }}
+          CHECKOV: ${{ needs.iac-checkov.result }}
+          TRIVY: ${{ needs.iac-trivy-gate.result }}
+          TFSEC: ${{ needs.iac-tfsec.result }}
+        run: |
+          echo "validate=$VALIDATE checkov=$CHECKOV trivy=$TRIVY tfsec=$TFSEC"
+          if [ "$VALIDATE" = "success" ] && [ "$CHECKOV" = "success" ] && [ "$TRIVY" = "success" ] && [ "$TFSEC" = "success" ]; then
+            echo "Infrastructure checks passed."
+          else
+            echo "::error::The infrastructure pipeline did not pass."
+            exit 1
+          fi
