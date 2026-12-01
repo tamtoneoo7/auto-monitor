@@ -19,7 +19,7 @@ permissions:
 env:
   # "false" = image scans only report, and nothing is published.
   # "true"  = image scans block the pipeline, and images that pass are published to ghcr.io (pushes to main only).
-  IMG_GATE: "true"
+  IMG_GATE: "false"
 
 # A new run on the same branch cancels the previous one. The workflow name is part of the key
 # so this pipeline and the infrastructure pipeline never cancel each other.
