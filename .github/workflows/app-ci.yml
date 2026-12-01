@@ -1,15 +1,11 @@
 name: CI - Application
 
 # Application pipeline: tests, dependency scan, build, image scan, publish.
-# It does NOT run for changes that only touch infra/ (those have their own pipeline: iac-ci.yml).
+# It runs on every pull request, so that its result (app-ci-result) can be a required check.
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "infra/**"
   pull_request:
-    paths-ignore:
-      - "infra/**"
   workflow_dispatch:
 
 # Least privilege: jobs can only read the repository content.
@@ -341,3 +337,19 @@ jobs:
           name: digest-${{ matrix.service }}-${{ github.sha }}
           retention-days: 90
           path: digest-${{ matrix.service }}.txt
+
+  # ---------------------------------------------------------------- Result (required check)
+  # Always runs. It fails unless the whole pipeline up to the image gate passed.
+  app-result:
+    name: app-ci-result
+    if: always()
+    needs: [package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The application pipeline passed
+        env:
+          PACKAGE: ${{ needs.package.result }}
+        run: |
+          echo "package stage result: $PACKAGE"
+          [ "$PACKAGE" = "success" ] || { echo "::error::The application pipeline did not pass."; exit 1; }
