@@ -3,6 +3,7 @@ name: CI - Infrastructure
 # Infrastructure pipeline: validates and scans the Terraform code.
 # It runs on every pull request, so that its result (iac-ci-result) can be a required check.
 # It needs no secrets, no registry access and no cloud credentials: read-only.
+# Every action is pinned to a full commit SHA (the version is in the comment).
 on:
   push:
     branches: [main]
@@ -26,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Terraform init (no backend, no credentials) and validate
         run: |
           TF="docker run --rm -v $PWD/${IAC_DIR}:/work -w /work hashicorp/terraform:1.12"
@@ -37,8 +38,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
       - name: Install Checkov (exact version)
@@ -54,7 +55,7 @@ jobs:
       - name: Show the report in the log
         if: always()
         run: cat reports/results_cli.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: checkov-report-${{ github.sha }}
@@ -70,7 +71,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Trivy IaC report (all severities, never fails)
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
         with:
@@ -83,7 +84,7 @@ jobs:
       - name: Show the report in the log
         if: always()
         run: cat trivy-iac-report.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: trivy-iac-report-${{ github.sha }}
@@ -95,7 +96,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Trivy IaC gate (HIGH and CRITICAL)
         uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
         with:
@@ -112,7 +113,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install tfsec 1.28.13 (checksum verified)
         run: |
           curl -sSfL -o tfsec.tar.gz https://github.com/aquasecurity/tfsec/releases/download/v1.28.13/tfsec_1.28.13_linux_amd64.tar.gz
@@ -130,7 +131,7 @@ jobs:
       - name: Show the report in the log
         if: always()
         run: cat reports/tfsec-report.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: tfsec-report-${{ github.sha }}

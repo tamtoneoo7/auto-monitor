@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Security settings of the workflows are still in place
         run: |
@@ -57,6 +57,13 @@ jobs:
             bad "a forbidden setting was found (see the lines above)"
           else
             ok "no continue-on-error, no secrets inherit, no pull_request_target"
+          fi
+
+          # --- every action must be pinned to a full 40-character commit SHA (F-02)
+          if grep -rEn 'uses:[[:space:]]+[^[:space:]]+@' "$W" | grep -Ev '@[0-9a-f]{40}([[:space:]]|$)'; then
+            bad "an action is not pinned to a full commit SHA (see the lines above)"
+          else
+            ok "all actions are pinned to a full commit SHA"
           fi
 
           exit $fail
